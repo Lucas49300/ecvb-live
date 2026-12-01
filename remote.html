@@ -99,6 +99,9 @@
   .filebtn { position: relative; overflow: hidden; }
   .filebtn input { position: absolute; inset: 0; opacity: 0; min-height: 0; cursor: pointer; }
   .num { text-align: center; font: 800 28px var(--cond); }
+  .adv summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .adv > .hint, .adv > .small { margin-top: 8px; }
+  .notice { padding: 10px 12px; border-radius: 10px; background: var(--yellow); color: var(--dark); font-size: 14px; font-weight: 700; line-height: 1.35; }
   .toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 20; padding: 10px 16px; border-radius: 10px; background: #fff; color: var(--dark); font-weight: 600; font-size: 14px; display: none; }
 </style>
 </head>
@@ -146,8 +149,8 @@
       <div class="label">Sets précédents</div>
       <div class="chips" id="prevChips"></div>
       <button class="btn" type="button" id="fixOpen" style="margin-top:8px"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Corriger le score</button>
-      <button class="btn danger" type="button" id="reset">Nouveau match (même lien)</button>
-      <div class="hint" style="text-align:center">Remet le score à zéro et efface l’adversaire. Les partenaires et le lien Moblin restent.</div>
+      <button class="btn danger" type="button" id="reset">Nouveau match</button>
+      <div class="hint" style="text-align:center">Remet le score à zéro et efface l’adversaire. Le lien, les partenaires et Moblin ne changent pas.</div>
     </section>
 
     <!-- SCÈNES -->
@@ -216,6 +219,7 @@
   <div>
     <div class="row"><div class="h" id="sheetTitle">Relier les téléphones</div><button class="pill" type="button" id="sheetClose">Fermer</button></div>
     <div class="seg" style="align-self:flex-start"><button type="button" class="on" data-link="overlay">Téléphone qui filme</button><button type="button" data-link="remote">Autre télécommande</button></div>
+    <div class="notice" id="newLinkNotice" hidden>Nouveau lien créé ! Copie le lien ci-dessous et colle-le dans le widget « Overlay ECVB » de Moblin, à la place de l’ancien.</div>
     <div class="hint" id="linkHint"></div>
     <div class="qr" id="qr"></div>
     <div class="url" id="linkUrl"></div>
@@ -223,6 +227,14 @@
       <button class="btn" type="button" id="copyLink">Copier le lien</button>
       <button class="btn primary" type="button" id="shareLink">Envoyer…</button>
     </div>
+    <details class="adv">
+      <summary>Options avancées</summary>
+      <div class="hint">« Générer un nouveau lien » : seulement si le lien a été partagé à tort, ou pour un 2ᵉ terrain. Il faudra recoller l’URL de l’overlay dans Moblin. Les partenaires et les infos du club sont recopiés.</div>
+      <div class="small">
+        <a class="btn" href="index.html?choisir">Ouvrir un autre lien</a>
+        <button class="btn danger" type="button" id="newLink">Générer un nouveau lien</button>
+      </div>
+    </details>
   </div>
 </div>
 <div class="sheet" id="fixSheet" role="dialog" aria-modal="true" aria-labelledby="fixTitle">
@@ -246,12 +258,16 @@
 <div class="toast" id="toast"></div>
 
 <script type="module">
-import { firebaseConfig, SDK, defaultState, addPoint, matchIdFromHash, SCENES, esc } from "./config.js";
+import { firebaseConfig, SDK, defaultState, addPoint, matchIdFromHash, newMatchId, SCENES, esc } from "./config.js";
 const $ = (id) => document.getElementById(id);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 const id = matchIdFromHash();
 if (!id) { location.replace("index.html"); throw new Error("no id"); }
+// Lien du match dont on recopie les infos du club (après « Générer un nouveau lien »)
+const copyFrom = (location.hash.match(/[#&]copie=([A-Za-z0-9]{20,40})/) || [])[1] || null;
+// Changer de lien = recharger la page (sinon seul le #… change et rien ne se passe)
+addEventListener("hashchange", () => location.reload());
 try { localStorage.setItem("ecvb-last-match", id); } catch (e) {}
 $("matchLabel").textContent = "Match " + id.slice(0, 4).toUpperCase();
 
@@ -269,7 +285,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 
 // Firebase
 const { initializeApp } = await import(SDK + "firebase-app.js");
-const { getDatabase, ref, onValue, set, update, runTransaction } = await import(SDK + "firebase-database.js");
+const { getDatabase, ref, onValue, set, update, get, runTransaction } = await import(SDK + "firebase-database.js");
 const db = getDatabase(initializeApp(firebaseConfig));
 const matchRef = ref(db, "matches/" + id);
 const scoreRef = ref(db, "matches/" + id + "/score");
@@ -283,7 +299,7 @@ onValue(ref(db, ".info/connected"), (s) => {
 let state = null, history = [], loaded = false, infoDirty = false;
 onValue(matchRef, (snap) => {
   const v = snap.val();
-  if (!v || !v.score || !v.info) { if (!loaded) { loaded = true; set(matchRef, defaultState()); } return; }
+  if (!v || !v.score || !v.info) { if (!loaded) { loaded = true; createMatch(); } return; }
   loaded = true;
   state = v;
   state.score.prev = state.score.prev || [];
@@ -291,6 +307,28 @@ onValue(matchRef, (snap) => {
   render();
   if (!infoDirty) fillInfo();
 }, (err) => { $("status").textContent = "Accès refusé"; console.error(err); });
+
+// Création d'un match vide. Si on vient de « Générer un nouveau lien », on recopie
+// les infos du club (notre équipe, partenaires, compétition, gymnase, réseaux, format).
+async function createMatch() {
+  const st = defaultState();
+  if (copyFrom && copyFrom !== id) {
+    try {
+      const old = (await get(ref(db, "matches/" + copyFrom))).val();
+      if (old && old.info) {
+        for (const k of ["teamA", "competition", "gym", "social"]) if (old.info[k]) st.info[k] = old.info[k];
+        if (old.info.partners) st.info.partners = old.info.partners;
+      }
+      if (old && old.score && old.score.bestOf) st.score.bestOf = old.score.bestOf;
+    } catch (e) { console.error(e); }
+  }
+  await set(matchRef, st);
+  if (copyFrom) {
+    window.history.replaceState(null, "", location.pathname + "#m=" + id);
+    $("newLinkNotice").hidden = false;
+    showLink("overlay"); $("sheet").classList.add("on");
+  }
+}
 
 // Modifie le score de façon sûre : si deux télécommandes appuient en même temps,
 // Firebase rejoue le calcul sur la dernière valeur au lieu d'écraser un point.
@@ -331,7 +369,7 @@ document.querySelectorAll("[data-bo]").forEach((b) => b.addEventListener("click"
 let resetArmed = false;
 $("reset").addEventListener("click", () => {
   if (!state) return;
-  const label = "Nouveau match (même lien)";
+  const label = "Nouveau match";
   if (!resetArmed) { resetArmed = true; $("reset").textContent = "Appuie encore pour confirmer"; setTimeout(() => { resetArmed = false; $("reset").textContent = label; }, 3000); return; }
   resetArmed = false; $("reset").textContent = label;
   history = [];
@@ -502,7 +540,16 @@ function showLink(k) {
 }
 document.querySelectorAll("[data-link]").forEach((b) => b.addEventListener("click", () => showLink(b.dataset.link)));
 $("linkBtn").addEventListener("click", () => { showLink(current); $("sheet").classList.add("on"); });
-$("sheetClose").addEventListener("click", () => $("sheet").classList.remove("on"));
+$("sheetClose").addEventListener("click", () => { $("sheet").classList.remove("on"); $("newLinkNotice").hidden = true; });
+let newLinkArmed = false;
+$("newLink").addEventListener("click", () => {
+  if (!newLinkArmed) {
+    newLinkArmed = true; $("newLink").textContent = "Appuie encore pour confirmer";
+    setTimeout(() => { newLinkArmed = false; $("newLink").textContent = "Générer un nouveau lien"; }, 4000);
+    return;
+  }
+  location.href = "remote.html#m=" + newMatchId() + "&copie=" + id;
+});
 $("sheet").addEventListener("click", (e) => { if (e.target === $("sheet")) $("sheet").classList.remove("on"); });
 $("copyLink").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(links[current].url); toast("Lien copié"); } catch (e) { toast("Copie impossible : appui long sur le lien"); }

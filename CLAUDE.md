@@ -25,7 +25,7 @@ remote.html ──write──▶ Firebase RTDB  matches/{matchId} ──onValue�
 ### Fichiers
 | Fichier | Rôle |
 |---|---|
-| `index.html` | Accueil : « Reprendre le dernier match » (localStorage `ecvb-last-match`), « Créer un nouveau match », champ « coller le lien d'un match » |
+| `index.html` | Accueil. Si le téléphone connaît déjà le lien du club (localStorage `ecvb-last-match`), il ouvre **directement** la télécommande (sauf avec `?choisir`). Sinon : champ « colle le lien du club ». « Options avancées » : créer le lien du club (1ʳᵉ fois) ou générer un nouveau lien |
 | `remote.html` | Télécommande PWA, 3 onglets : **Score** / **Scènes** / **Infos match**. Feuille « Relier les téléphones » (QR et lien de l'overlay et de la télécommande), feuille « Corriger le score » |
 | `overlay.html` | Overlay 1280×720, fond transparent, mis à l'échelle de la fenêtre. Scènes plein écran ou sur la caméra |
 | `config.js` | Configuration Firebase, `defaultState()`, règles du volley `addPoint()`, `SCENES`, utilitaires |
@@ -74,7 +74,8 @@ Depuis le 01/12/2026, `regles-firebase.json` valide aussi la forme des données 
 - **Badge « Powered by Netlify »** : depuis août 2026, Netlify l'injecte sur toutes les pages des projets gratuits (y compris overlay.html, donc visible sur le stream). Non désactivable en gratuit → d'où la migration vers GitHub Pages (faite le 01/12/2026).
 - **Animations saccadées ou invisibles dans Moblin** : le widget Navigateur ne capture la page que quelques fois par seconde. Réglage du widget : « Base FPS » (1 à 15) → mettre 15. Le mode du widget doit être celui qui rafraîchit l'image en continu (pas « audio seulement »). Concevoir les animations pour qu'elles restent lisibles à 10–15 i/s.
 - Sur iPhone, Safari et l'app ajoutée à l'écran d'accueil ont chacun leur **propre localStorage**, donc « Reprendre » peut être vide. C'est pour ça que le champ « coller un lien » existe sur l'accueil.
-- « Créer un nouveau match » change le lien. Il faut alors recoller l'URL dans le widget Moblin. Pour enchaîner les matchs, utiliser **« Nouveau match (même lien) »** dans l'onglet Score.
+- **Un seul lien pour le club** (décidé le 01/12/2026) : on enchaîne les matchs avec « Nouveau match » (onglet Score), qui remet à zéro sans changer de lien. Le lien n'est **jamais** écrit dans le code (le dépôt est public et le lien sert de mot de passe) : chaque téléphone le mémorise à la première ouverture.
+- « Générer un nouveau lien » (feuille « Relier les téléphones » → Options avancées, ou accueil `?choisir`) : seulement si le lien a fuité ou pour un 2ᵉ terrain. Il ouvre `remote.html#m=NOUVEAU&copie=ANCIEN` ; `createMatch()` recopie notre équipe, compétition, gymnase, réseaux, partenaires et format (3/5 sets), puis affiche le lien overlay à recoller dans Moblin.
 - Après une mise à jour du site, il faut fermer et rouvrir Moblin pour recharger l'overlay.
 - Sur le PC de l'utilisatrice (box à la maison), le site renvoie `ERR_SSL_PROTOCOL_ERROR`. C'est probablement l'analyse HTTPS de l'antivirus. Pas bloquant.
 - Il n'y a pas de test automatisé dans le dépôt : tester avec un serveur local et un faux module Firebase (`onValue`, `update`, `set`, `runTransaction`, `onDisconnect`, `serverTimestamp`) chargé à la place de `SDK`.
@@ -83,7 +84,6 @@ Depuis le 01/12/2026, `regles-firebase.json` valide aussi la forme des données 
 1. Compositions d'équipes (joueurs et numéros) et une scène « Présentation des équipes ».
 2. Message personnalisé (bandeau texte) depuis la télécommande.
 3. Écran « Résultat du set » automatique à la fin d'un set.
-4. Option : sauvegarder les partenaires au niveau du club (et non du match) pour qu'ils survivent à un « Créer un nouveau match ».
 
 ## Maquettes de référence
 Canevas Claude Design « ECVB Live Control — Maquettes » (https://claude.ai/artifact/HttgxbR8V8r7cEL9qrSHHY) : overlays Live, Pause, Attente, Merci, et télécommande Score, Scènes, Infos.
