@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>ECVB Live — Guide d'installation</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  :root { --red: #d7192a; --bord: #2b0b10; --bord2: #4a121a; --ink: #1f1214; --muted: #6d5a5d; --paper: #fbf8f6; --line: #ead9d6; --cond: "Barlow Condensed", "Arial Narrow", sans-serif; --sans: Inter, Arial, sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #555; }
+  body { font: 22px/1.45 var(--sans); color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .slide { width: 1280px; height: 720px; position: relative; overflow: hidden; background: var(--paper); padding: 56px 72px 70px; display: flex; flex-direction: column; page-break-after: always; break-after: page; }
+  .slide:last-child { page-break-after: auto; break-after: auto; }
+  .tex { color: #fff; background-color: var(--bord); background-image: radial-gradient(110% 80% at 10% 0%, rgba(215,25,42,.35), transparent 60%), radial-gradient(90% 80% at 100% 100%, rgba(0,0,0,.45), transparent 65%), repeating-linear-gradient(135deg, rgba(255,255,255,.03) 0 2px, transparent 2px 12px); }
+  .top { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+  .top img { height: 54px; }
+  .step { font: 700 20px var(--cond); letter-spacing: .12em; text-transform: uppercase; color: var(--red); }
+  h1 { margin: 0 0 22px; font: 800 54px/1 var(--cond); text-transform: uppercase; color: var(--bord); }
+  .tex h1 { color: #fff; }
+  .foot { position: absolute; left: 72px; right: 72px; bottom: 24px; display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); }
+  .tex .foot { color: rgba(255,255,255,.6); }
+  ol.steps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: 16px; }
+  ol.steps > li { counter-increment: s; display: grid; grid-template-columns: 52px 1fr; gap: 16px; align-items: start; }
+  ol.steps > li::before { content: counter(s); width: 52px; height: 52px; border-radius: 50%; background: var(--red); color: #fff; display: flex; align-items: center; justify-content: center; font: 800 28px var(--cond); }
+  ol.steps b { color: var(--bord); }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; flex: 1; min-height: 0; }
+  .card { background: #fff; border: 2px solid var(--line); border-radius: 18px; padding: 22px 26px; }
+  .card h2 { margin: 0 0 10px; font: 700 28px var(--cond); text-transform: uppercase; color: var(--bord); }
+  .card ul { margin: 0; padding-left: 22px; }
+  .card li + li { margin-top: 6px; }
+  .tip { margin-top: auto; display: flex; gap: 14px; align-items: flex-start; background: #fff4d6; border-radius: 14px; padding: 14px 20px; font-size: 19px; }
+  .tip b { color: #7a5a00; white-space: nowrap; }
+  .warn { background: #fde7e9; }
+  .warn b { color: var(--red); }
+  code, .url { font: 600 19px ui-monospace, Consolas, monospace; background: #f1e6e4; color: var(--bord); padding: 2px 8px; border-radius: 6px; }
+  .tex code { background: rgba(255,255,255,.12); color: #fff; }
+  .path { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .path span { background: var(--bord); color: #fff; font: 600 18px var(--sans); padding: 3px 10px; border-radius: 8px; }
+  .path i { font-style: normal; color: var(--muted); }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 8px 18px; font-size: 21px; }
+  .kv dt { font-weight: 700; color: var(--bord); }
+  .kv dd { margin: 0; }
+  /* Schéma */
+  .diagram { flex: 1; display: grid; grid-template-columns: 1fr 120px 1fr 120px 1fr; align-items: center; }
+  .node { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .phone { width: 120px; height: 210px; border-radius: 22px; border: 6px solid var(--bord); background: #fff; position: relative; display: flex; align-items: center; justify-content: center; }
+  .phone::before { content: ""; position: absolute; top: 9px; width: 34px; height: 6px; border-radius: 3px; background: var(--bord); }
+  .phone svg { width: 64px; height: 64px; stroke: var(--red); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .node b { font: 700 26px var(--cond); text-transform: uppercase; color: var(--bord); }
+  .node span { font-size: 18px; color: var(--muted); max-width: 300px; }
+  .twitch { width: 170px; height: 170px; border-radius: 50%; background: #6441a5; color: #fff; display: flex; align-items: center; justify-content: center; font: 800 34px var(--cond); text-transform: uppercase; }
+  .arrow { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 15px; color: var(--muted); text-align: center; }
+  .arrow svg { width: 110px; height: 30px; stroke: var(--red); stroke-width: 3; fill: none; }
+  .scenes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .scenes div { background: #fff; border: 2px solid var(--line); border-radius: 14px; padding: 14px 18px; font-size: 18px; }
+  .scenes b:first-child { display: block; font: 700 23px var(--cond); text-transform: uppercase; color: var(--red); }
+  .faq { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 28px; }
+  .faq div { border-left: 5px solid var(--red); padding: 4px 0 4px 16px; font-size: 18px; }
+  .faq b:first-child { display: block; font-size: 19px; color: var(--bord); margin-bottom: 2px; }
+</style>
+</head>
+<body>
+
+<!-- 1. Couverture -->
+<section class="slide tex" style="justify-content:center;align-items:center;text-align:center">
+  <img src="../logo.png" alt="ECVB Loisirs" style="height:250px;margin-bottom:26px">
+  <div class="step" style="color:#ffb4bb">ECVB Live Control</div>
+  <h1 style="font-size:72px;margin:8px 0 14px">Diffuser un match sur Twitch</h1>
+  <p style="margin:0;font-size:26px;color:rgba(255,255,255,.85)">Guide d’installation, pas à pas, pour un nouveau téléphone</p>
+  <div class="foot" style="justify-content:center"><span>ECVB Loisirs · Volley</span></div>
+</section>
+
+<!-- 2. Principe -->
+<section class="slide">
+  <div class="top"><img src="../logo.png" alt=""><span class="step">Comment ça marche</span></div>
+  <h1>2 téléphones, c’est tout</h1>
+  <div class="diagram">
+    <div class="node">
+      <div class="phone"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/><path d="M7 10h2M15 10h2"/></svg></div>
+      <b>La télécommande</b>
+      <span>iPhone ou Android. On y marque les points et on choisit l’écran à afficher.</span>
+    </div>
+    <div class="arrow"><svg viewBox="0 0 110 30"><path d="M4 15h96M88 5l12 10-12 10"/></svg>par internet</div>
+    <div class="node">
+      <div class="phone"><svg viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></div>
+      <b>L’iPhone qui filme</b>
+      <span>Appli Moblin. Il filme et ajoute le score par-dessus la vidéo.</span>
+    </div>
+    <div class="arrow"><svg viewBox="0 0 110 30"><path d="M4 15h96M88 5l12 10-12 10"/></svg>en direct</div>
+    <div class="node">
+      <div class="twitch">Twitch</div>
+      <b>Les spectateurs</b>
+      <span>Ils regardent sur la chaîne LoisirsECVB.</span>
+    </div>
+  </div>
+  <div class="tip"><b>💡 À retenir</b><span>Pas besoin d’ordinateur, ni d’abonnement payant. Il faut juste internet (4G ou wifi du gymnase).</span></div>
+  <div class="foot"><span>ECVB Live · Guide d’installation</span><span>2</span></div>
+</section>
+
+<!-- 3. Avant de commencer -->
+<section class="slide">
+  <div class="top"><img src="../logo.png" alt=""><span class="step">Avant de commencer</span></div>
+  <h1>Ce qu’il te faut</h1>
+  <div class="cols">
+    <div class="card">
+      <h2>Le matériel</h2>
+      <ul>
+        <li>Un <b>iPhone</b> pour filmer (obligatoire : Moblin n’existe que sur iPhone)</li>
+        <li>Un 2ᵉ téléphone pour la télécommande (iPhone ou Android)</li>
+        <li>Un support ou un trépied pour l’iPhone</li>
+        <li>Une batterie externe : filmer et diffuser vide vite la batterie</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Les accès</h2>
+      <ul>
+        <li>L’accès au compte <b>Twitch LoisirsECVB</b> (pour la clé de stream)</li>
+        <li><b>Le lien du club</b> : demande-le à la personne qui gère le live (voir page suivante)</li>
+        <li>Une connexion internet correcte au gymnase</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>ECVB Live · Guide d’installation</span><span>3</span></div>
+</section>
+
+<!-- 4. Le lien du club -->
+<section class="slide">
+  <div class="top"><img src="../logo.png" alt=""><span class="step">Important</span></div>
+  <h1>Le lien du club</h1>
+  <p style="margin:0 0 18px">C’est l’adresse de la télécommande. Elle ressemble à ça :</p>
+  <p style="margin:0 0 22px"><span class="url">https://lucas49300.github.io/ecvb-live/remote.html#m=<b>XXXXXXXX</b></span></p>
+  <div class="cols" style="flex:0 0 auto">
+    <div class="card">
+      <h2>À quoi il sert</h2>
+      <p style="margin:0">Le code après <code>#m=</code> relie la télécommande et l’iPhone qui filme. Les deux doivent avoir <b>le même code</b>.</p>
+      <p style="margin:10px 0 0">Pour Moblin, on utilise le même lien avec <code>overlay.html</code> à la place de <code>remote.html</code>.</p>
+    </div>
+    <div class="card">
+      <h2>Où le trouver</h2>
+      <p style="margin:0">Sur un téléphone qui a déjà la télécommande :</p>
+      <p style="margin:10px 0 0" class="path"><span>Connecté</span><i>→</i><span>Autre télécommande</span><i>→</i><span>Copier le lien</span></p>
+      <p style="margin:10px 0 0">Ou dans Moblin : c’est l’adresse du widget de l’overlay.</p>
+    </div>
+  </div>
+  <div class="tip warn"><b>🔒 C’est un mot de passe</b><span>Avec ce lien, n’importe qui peut changer ce qui s’affiche sur le live. Garde-le dans une note privée et ne le publie jamais (groupe, réseaux, capture d’écran).</span></div>
+  <div class="foot"><span>ECVB Live · Guide d’installation</span><span>4</span></div>
+</section>
+
+<!-- 5. Étape 1 : Moblin + Twitch -->
+<section class="slide">
+  <div class="top"><img src="../logo.png" alt=""><span class="step">Étape 1 · iPhone qui filme</span></div>
+  <h1>Installer Moblin et le relier à Twitch</h1>
+  <ol class="steps">
+    <li><span>Installe l’appli <b>Moblin</b> depuis l’App Store (gratuite).</span></li>
+    <li><span>Récupère la <b>clé de stream</b> sur Twitch : sur <code>dashboard.twitch.tv</code>, va dans<br><span class="path" style="margin-top:6px"><span>Paramètres</span><i>→</i><span>Stream</span><i>→</i><span>Clé de stream principale</span><i>→</i><span>Copier</span></span></span></li>
+    <li><span>Dans Moblin : <span class="path"><span>Réglages ⚙️</span><i>→</i><span>Streams</span><i>→</i><span>+ Ajouter</span></span>. Choisis <b>Twitch</b> et colle la clé.</span></li>
+    <li><span>Règle la qualité sur <b>720p</b> et <b>30 images/seconde</b>.</span></li>
+  </ol>
+  <div class="tip warn"><b>🔒 La clé de stream</b><span>Ne l’envoie à personne et ne la colle nulle part ailleurs que dans Moblin. Si elle a fuité : « Réinitialiser » sur Twitch, puis mets la nouvelle dans Moblin.</span></div>
+  <div class="foot"><span>ECVB Live · Guide d’installation · Les noms des menus peuvent varier un peu selon la version de Moblin</span><span>5</span></div>
+</section>
+
+<!-- 6. Étape 2 : overlay dans Moblin -->
+<section class="slide">
+  <div class="top"><img src="../logo.png" alt=""><span class="step">Étape 2 · iPhone qui filme</span></div>
+  <h1>Ajouter le score par-dessus la vidéo</h1>
+  <div class="cols">
+    <div>
+      <ol class="steps">
+        <li><span>Dans Moblin : <span class="path"><span>Réglages ⚙️</span><i>→</i><span>Scènes</span><i>→</i><span>Widgets</span><i>→</i><span>+</span></span></span></li>
+        <li><span>Choisis le type <b>Navigateur</b> (« Browser ») et appelle-le <b>Overlay ECVB</b>.</span></li>
+        <li><span>Colle le <b>lien de l’overlay</b> (le lien du club avec <code>overlay.html</code>).</span></li>
+        <li><span>Ajoute le widget aux scènes <b>Arrière</b> et <b>Avant</b>.</span></li>
+      </ol>
+    </div>
+    <div class="card" style="align-self:start">
+      <h2>Réglages du widget</h2>
+      <dl class="kv">
+        <dt>Largeur</dt><dd>1280</dd>
+        <dt>Hauteur</dt><dd>720</dd>
+        <dt>Base FPS</dt><dd><b>15</b> (sinon les animations sont saccadées)</dd>
+      </dl>
+    </div>
+  </div>
+  <div class="tip"><b>💡 Astuce</b><span>Pour envoyer le lien à l’iPhone : sur la télécommande, appuie sur <b>Connecté</b> → <b>Téléphone qui filme</b> → <b>Envoyer</b> (AirDrop ou SMS).</span></div>
+  <div class="foot"><span>ECVB Live · Guide d’installation</span><span>6</span></div>
+</section>
+
+<!-- 7. Étape 3 : télécommande -->
+<section class="slide">
+  <div class="top"><img src="../logo.png" alt=""><span class="step">Étape 3 · Téléphone télécommande</span></div>
+  <h1>Installer la télécommande</h1>
+  <ol class="steps">
+    <li><span>Ouvre <code>lucas49300.github.io/ecvb-live</code> dans le navigateur du téléphone.</span></li>
+    <li><span>Donne-lui le lien du club : <b>scanne le QR code</b> d’un téléphone déjà installé (Connecté → Autre télécommande), <b>ou colle le lien</b> puis appuie sur « Ouvrir ».</span></li>
+    <li><span>Ajoute-la à l’écran d’accueil :<br>
+      <b>iPhone</b> : bouton Partager → « Sur l’écran d’accueil »<br>
+      <b>Android</b> : menu ⋮ → « Installer l’application »</span></li>
+  </ol>
+  <div class="tip"><b>💡 Ensuite</b><span>L’icône ECVB Live ouvre directement la télécommande du club. Le lien est retenu : pas besoin de le recoller.</span></div>
+  <div class="foot"><span>ECVB Live · Guide d’installation</span><span>7</span></div>
+</section>
+
+<!-- 8. Étape 4 : vérifier -->
+<section class="slide">
+  <div class="top"><img src="../logo.png" alt=""><span class="step">Étape 4 · Vérifier</span></div>
+  <h1>Tester avant le premier vrai live</h1>
+  <ol class="steps">
+    <li><span>Sur la télécommande, la pastille en haut à droite affiche <b>« Connecté »</b> en vert.</span></li>
+    <li><span>Ouvre Moblin. Sur la télécommande, la ligne devient <b>« Overlay connecté sur le téléphone qui filme »</b>.</span></li>
+    <li><span>Dans Moblin, appuie sur <b>« Enregistrer »</b> (pas « Live ») : change de scène, marque quelques points.</span></li>
+    <li><span>Regarde la vidéo dans <span class="path"><span>Réglages ⚙️</span><i>→</i><span>Enregistrements</span></span>. Si le score et les écrans s’affichent, c’est prêt !</span></li>
+  </ol>
+  <div class="foot"><span>ECVB Live · Guide d’installation</span><span>8</span></div>
+</section>
+
+<!-- 9. Le jour du match -->
+<section class="slide">
+  <div class="top"><img src="../logo.png" alt=""><span class="step">Le jour du match</span></div>
+  <h1>Pendant un match</h1>
+  <div class="scenes">
+    <div><b>Avant</b>Onglet <b>Infos match</b> : nom de l’adversaire, logo si tu l’as, puis « Mettre à jour l’affichage ».<br>Scène <b>« Le match va commencer »</b> + compte à rebours. Puis lance le live dans Moblin.</div>
+    <div><b>Pendant</b>Onglet <b>Score</b> : +1, service, Annuler. Les sets et le tie-break se comptent tout seuls.<br>Scènes : <b>Match en direct</b>, <b>Temps mort</b>, <b>Pause entre les sets</b>.</div>
+    <div><b>Après</b>Scène <b>« Fin du match / Merci »</b>, puis arrête le live dans Moblin.<br>Match suivant : bouton <b>« Nouveau match »</b>. Rien à changer dans Moblin.</div>
+  </div>
+  <div class="tip" style="margin-top:26px"><b>💡 Bon à savoir</b><span>Les partenaires restent enregistrés d’un match à l’autre. Ils défilent sur les écrans d’attente, de pause et de fin, jamais pendant le jeu.</span></div>
+  <div class="foot"><span>ECVB Live · Guide d’installation</span><span>9</span></div>
+</section>
+
+<!-- 10. En cas de souci -->
+<section class="slide">
+  <div class="top"><img src="../logo.png" alt=""><span class="step">En cas de souci</span></div>
+  <h1>Les problèmes courants</h1>
+  <div class="faq">
+    <div><b>Le score ne s’affiche pas sur le live</b>Regarde la ligne « Overlay » sur la télécommande. Si elle est orange, ferme et rouvre Moblin, et vérifie que le code <code>#m=</code> est le même des deux côtés.</div>
+    <div><b>Les animations sont saccadées</b>Dans le widget de Moblin, mets <b>Base FPS à 15</b>.</div>
+    <div><b>La pastille affiche « Hors ligne »</b>Le téléphone n’a plus internet : vérifie la 4G ou le wifi.</div>
+    <div><b>Une mise à jour du site n’apparaît pas</b>Attends une dizaine de minutes, puis ferme et rouvre Moblin et la télécommande.</div>
+    <div><b>Plus personne n’a le lien du club</b>Sur le site : Options avancées → « Créer le lien du club ». Recolle ensuite le lien de l’overlay dans Moblin et ressaisis les partenaires.</div>
+    <div><b>Le lien a été partagé par erreur</b>Télécommande : Connecté → Options avancées → « Générer un nouveau lien ». Les partenaires sont recopiés ; recolle le nouveau lien dans Moblin.</div>
+  </div>
+  <div class="foot"><span>ECVB Live · Guide d’installation</span><span>10</span></div>
+</section>
+
+</body>
+</html>
