@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECVB Live — Overlay</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  html, body { background: transparent; overflow: hidden; width: 100%; height: 100%; }
+  #stage { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; overflow: hidden; }
+  .layer { transition: opacity 0.5s ease; }
+  .hidden { opacity: 0; pointer-events: none; }
+
+  #full { position: absolute; inset: 0; display: flex; flex-direction: column; }
+  #fullContent { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+
+  /* Bloc score */
+  #bug { position: absolute; top: 28px; left: 28px; display: flex; align-items: stretch; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+  .bug-logo { width: 84px; background: var(--dark); display: flex; align-items: center; justify-content: center; border-right: 3px solid var(--red); }
+  .bug-logo img { width: 58px; }
+  .bug-rows { display: flex; flex-direction: column; background: var(--bord); }
+  .bug-row { display: flex; align-items: center; height: 46px; }
+  .bug-row + .bug-row { border-top: 1px solid var(--bord2); }
+  .bug-serve { width: 22px; display: flex; justify-content: center; }
+  .bug-serve i { width: 10px; height: 10px; border-radius: 50%; background: var(--yellow); }
+  .bug-name { width: 210px; font: 700 26px var(--cond); letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 8px; }
+  .bug-sets { width: 40px; height: 100%; display: flex; align-items: center; justify-content: center; background: var(--bord2); font: 700 26px var(--cond); }
+  .bug-pts { width: 64px; height: 100%; display: flex; align-items: center; justify-content: center; background: #fff; color: var(--dark); font: 800 34px var(--cond); }
+  .bug-set { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 0 14px; background: var(--red); font-family: var(--cond); text-transform: uppercase; }
+  .bug-set small { font-size: 15px; font-weight: 600; letter-spacing: .1em; }
+  .bug-set b { font-size: 38px; font-weight: 800; line-height: 1; }
+
+  #prev { position: absolute; top: 132px; left: 112px; display: flex; gap: 2px; font: 600 17px var(--cond); }
+  #prev div { background: rgba(28,7,10,.85); padding: 4px 10px; }
+
+  #banner { position: absolute; left: 0; right: 0; bottom: 100px; display: flex; justify-content: center; }
+  #banner div { background: var(--red); padding: 12px 36px; font: 800 40px var(--cond); text-transform: uppercase; letter-spacing: .06em; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+
+  /* Bandeau partenaires */
+  @keyframes mq { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  .mq { display: flex; gap: 28px; width: max-content; animation: mq var(--dur, 24s) linear infinite; }
+  .mq > .it { flex-shrink: 0; display: flex; align-items: center; gap: 28px; white-space: nowrap; }
+  .mq > .it::after { content: ""; width: 1px; height: 22px; background: currentColor; opacity: .3; }
+
+  #ticker { position: absolute; left: 0; right: 0; bottom: 28px; display: flex; justify-content: center; }
+  .tick { display: flex; align-items: stretch; height: 52px; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+  .tick-label { display: flex; align-items: center; padding: 0 18px; background: var(--red); font: 700 20px var(--cond); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+  .tick-band { width: 620px; overflow: hidden; display: flex; align-items: center; background: #fff; color: var(--bord); font-weight: 600; font-size: 17px; }
+
+  /* Écrans plein écran */
+  .fs-foot { display: flex; align-items: center; height: 64px; background: var(--glass); }
+  .fs-foot .tick-label { height: 100%; padding-left: 96px; }
+  .fs-foot .band { flex: 1; overflow: hidden; display: flex; align-items: center; font-weight: 600; font-size: 17px; }
+  .kicker { font: 600 22px var(--cond); letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
+  .title { margin: 0; font: 800 76px/0.95 var(--cond); text-transform: uppercase; }
+  .table { display: flex; flex-direction: column; background: var(--glass); font-family: var(--cond); }
+  .t-row { display: flex; align-items: center; height: 60px; padding: 0 0 0 20px; font-size: 30px; font-weight: 700; }
+  .t-row + .t-row { border-top: 1px solid var(--bord2); }
+  .t-head { height: 40px; color: var(--muted); font-size: 18px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+  .t-name { flex: 1; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .t-cell { width: 70px; text-align: center; }
+  .t-cell.lose { color: #b8959a; }
+  .t-sets { width: 90px; height: 100%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 36px; background: var(--bord2); }
+  .t-sets.win { background: var(--red); }
+  .t-head .t-sets { background: none; font-size: 18px; font-weight: 600; }
+
+  @keyframes fa { 0%,45% { opacity: 1; } 50%,95% { opacity: 0; } 100% { opacity: 1; } }
+  @keyframes fb { 0%,45% { opacity: 0; } 50%,95% { opacity: 1; } 100% { opacity: 0; } }
+  .phA { animation: fa 24s infinite; }
+  .phB { opacity: 0; animation: fb 24s infinite; }
+  .pcard { width: 260px; height: 130px; flex-shrink: 0; border-radius: 12px; background: #fff; color: var(--bord); display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px 16px; font: 700 26px/1.05 var(--cond); text-transform: uppercase; overflow: hidden; overflow-wrap: anywhere; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+
+  #offline { position: absolute; top: 8px; right: 8px; width: 12px; height: 12px; border-radius: 50%; background: #ff9800; display: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="full" class="layer tex hidden">
+    <div class="balls" id="balls"></div>
+    <div id="fullContent"></div>
+  </div>
+  <div id="bug" class="layer hidden"></div>
+  <div id="prev" class="layer hidden"></div>
+  <div id="banner" class="layer hidden"><div>Temps mort</div></div>
+  <div id="ticker" class="layer hidden"></div>
+  <div id="offline" title="Connexion perdue"></div>
+</div>
+
+<script type="module">
+import { firebaseConfig, SDK, esc, matchIdFromHash } from "./config.js";
+const { initializeApp } = await import(SDK + "firebase-app.js");
+const { getDatabase, ref, onValue } = await import(SDK + "firebase-database.js");
+
+const $ = (id) => document.getElementById(id);
+const stage = $("stage");
+function fit() {
+  const k = Math.min(innerWidth / 1280, innerHeight / 720);
+  stage.style.transform = `translate(${(innerWidth - 1280 * k) / 2}px, ${(innerHeight - 720 * k) / 2}px) scale(${k})`;
+}
+addEventListener("resize", fit); fit();
+
+const BALL = '<circle cx="12" cy="12" r="10"/><path d="M11.1 7.1a16.55 16.55 0 0 1 10.9 4"/><path d="M12 12a12.6 12.6 0 0 1-8.7 5"/><path d="M16.8 13.6a16.55 16.55 0 0 1-9 7.5"/><path d="M20.7 17a12.8 12.8 0 0 0-8.7-5 13.3 13.3 0 0 1 0-10"/><path d="M6.3 3.8a16.55 16.55 0 0 0 1.9 11.5"/>';
+$("balls").innerHTML = [[860, -150, 560, 18, .07], [-70, 520, 260, -25, .06], [640, 40, 110, 40, .08]]
+  .map(([x, y, s, r, o]) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" style="left:${x}px;top:${y}px;opacity:${o};transform:rotate(${r}deg)">${BALL}</svg>`).join("");
+
+function put(el, html) { if (el._last !== html) { el.innerHTML = html; el._last = html; } }
+function show(el, on) { el.classList.toggle("hidden", !on); }
+
+const id = matchIdFromHash();
+if (!id) {
+  document.body.style.background = "#2b0b10";
+  document.body.innerHTML = '<p style="padding:40px;font:20px sans-serif">Lien incomplet : ouvre l’adresse de l’overlay donnée par la télécommande.</p>';
+  throw new Error("no match id");
+}
+
+const db = getDatabase(initializeApp(firebaseConfig));
+onValue(ref(db, ".info/connected"), (s) => { $("offline").style.display = s.val() ? "none" : "block"; });
+
+let state = null;
+onValue(ref(db, "matches/" + id), (snap) => { state = snap.val(); render(); });
+
+function partnersOf(info) {
+  return (info.partners || []).map((p) => (typeof p === "string" ? { name: p } : p)).filter((p) => p && (p.name || p.logo));
+}
+function partnerItem(p, h) {
+  return p.logo ? `<div class="it"><img src="${esc(p.logo)}" alt="${esc(p.name)}" style="height:${h}px;max-width:${h * 3}px;object-fit:contain"></div>` : `<div class="it">${esc(p.name)}</div>`;
+}
+function marquee(list, h) {
+  if (!list.length) return "";
+  let items = list.slice();
+  while (items.length < 6) items = items.concat(list);
+  const one = items.map((p) => partnerItem(p, h)).join("");
+  return `<div class="mq" style="--dur:${Math.max(16, items.length * 4)}s">${one}${one}</div>`;
+}
+function footer(info) {
+  const list = partnersOf(info);
+  if (list.length) {
+    return `<div class="fs-foot"><div class="tick-label">Merci à nos partenaires</div><div class="band">${marquee(list, 40)}</div></div>`;
+  }
+  const bits = [info.social && "Suivez le club : " + esc(info.social)].filter(Boolean).join("");
+  return `<div class="fs-foot" style="padding:0 96px;color:var(--muted)">${bits}</div>`;
+}
+function setsTable(sc, info) {
+  const prev = sc.prev || [];
+  const head = prev.map((_, i) => `<div class="t-cell">Set ${i + 1}</div>`).join("");
+  const row = (name, side) => {
+    const cells = prev.map((p) => {
+      const mine = side === "A" ? p[0] : p[1], other = side === "A" ? p[1] : p[0];
+      return `<div class="t-cell ${mine < other ? "lose" : ""}">${mine}</div>`;
+    }).join("");
+    const sets = side === "A" ? sc.setsA : sc.setsB, osets = side === "A" ? sc.setsB : sc.setsA;
+    return `<div class="t-row"><div class="t-name">${esc(name)}</div>${cells}<div class="t-sets ${sets > osets ? "win" : ""}">${sets}</div></div>`;
+  };
+  return `<div class="table"><div class="t-row t-head"><div class="t-name">Équipe</div>${head}<div class="t-sets">Sets</div></div>${row(info.teamA, "A")}${row(info.teamB, "B")}</div>`;
+}
+
+function fullScreen(scene, sc, info) {
+  const logo = `<img src="logo.png" alt="ECVB Loisirs" style="width:250px;flex-shrink:0">`;
+  if (scene === "attente") {
+    const where = [info.competition, info.gym].filter(Boolean).map(esc).join(" · ");
+    return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;text-align:center">
+      <img src="logo.png" alt="ECVB Loisirs" style="height:170px">
+      <div style="display:flex;flex-direction:column;gap:8px;align-items:center">
+        ${where ? `<div class="kicker">${where}</div>` : ""}
+        <h1 class="title" style="font-size:72px">Le match va bientôt commencer</h1>
+      </div>
+      <div class="cond" style="display:flex;align-items:stretch;box-shadow:0 8px 24px rgba(0,0,0,.35)">
+        <div style="width:340px;padding:16px 20px;background:rgba(20,5,8,.6);font-size:36px;font-weight:800;display:flex;align-items:center;justify-content:center">${esc(info.teamA)}</div>
+        <div style="display:flex;align-items:center;padding:0 22px;background:var(--red);font-size:34px;font-weight:800">VS</div>
+        <div style="width:340px;padding:16px 20px;background:rgba(20,5,8,.6);font-size:36px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:14px">${info.logoB ? `<img src="${esc(info.logoB)}" alt="" style="height:52px;max-width:90px;object-fit:contain">` : ""}<span>${esc(info.teamB)}</span></div>
+      </div>
+      <div id="countdownBox" style="display:none;align-items:center;gap:14px"><span style="color:var(--muted)">Coup d’envoi dans</span><span id="countdown" class="cond" style="font-size:36px;font-weight:800;min-width:90px;text-align:left"></span></div>
+    </div>${footer(info)}`;
+  }
+  if (scene === "setbreak" || scene === "tech") {
+    const tech = scene === "tech";
+    const n = (sc.prev || []).length;
+    const kicker = tech ? "Interruption" : (n ? `Fin du set ${n}` : "Pause");
+    const title = tech ? "Pause technique" : "Pause entre les sets";
+    const scorePart = `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:72px;padding:0 96px">${logo}
+      <div style="display:flex;flex-direction:column;gap:28px;flex:1;min-width:0">
+        <div style="display:flex;flex-direction:column;gap:6px"><div class="kicker" style="color:var(--red)">${kicker}</div><h1 class="title">${title}</h1></div>
+        ${setsTable(sc, info)}
+      </div></div>`;
+    const list = partnersOf(info);
+    if (!list.length || tech) return `<div style="flex:1;position:relative">${scorePart}</div>${footer(info)}`;
+    let cards = list.slice(); while (cards.length < 5) cards = cards.concat(list);
+    const one = cards.map((p) => `<div class="pcard">${p.logo ? `<img src="${esc(p.logo)}" alt="${esc(p.name)}" style="max-width:220px;max-height:100px;object-fit:contain">` : esc(p.name)}</div>`).join("");
+    return `<div style="flex:1;position:relative">
+      <div class="phA" style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:44px">
+        <div style="display:flex;align-items:center;gap:28px;padding:0 96px"><img src="logo.png" alt="" style="width:120px">
+          <div><div class="kicker" style="color:var(--red)">${title}</div><h1 class="title">Merci à nos partenaires</h1></div></div>
+        <div style="overflow:hidden;padding:6px 0"><div class="mq" style="--dur:${cards.length * 5}s">${one}${one}</div></div>
+      </div>
+      <div class="phB" style="position:absolute;inset:0">${scorePart}</div>
+    </div><div class="fs-foot" style="padding:0 96px;color:var(--muted)">${info.social ? "Suivez le club : " + esc(info.social) : ""}<span style="flex:1"></span><span style="color:#fff">Reprise du match dans quelques instants</span></div>`;
+  }
+  // merci
+  const cards = [
+    info.nextMatch && `<div style="padding:14px 18px;background:var(--glass);border-left:4px solid var(--red)"><div style="font-size:13px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)">Prochain match</div><div style="font-size:18px;font-weight:600">${esc(info.nextMatch)}</div></div>`,
+    info.social && `<div style="padding:14px 18px;background:var(--glass);border-left:4px solid var(--red)"><div style="font-size:13px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)">Suivez le club</div><div style="font-size:18px;font-weight:600">${esc(info.social)}</div></div>`
+  ].filter(Boolean).join("");
+  return `<div style="flex:1;display:flex;align-items:center;gap:72px;padding:0 96px">${logo.replace("250px", "240px")}
+    <div style="display:flex;flex-direction:column;gap:26px;flex:1;min-width:0">
+      <div style="display:flex;flex-direction:column;gap:6px"><div class="kicker" style="color:var(--red)">Fin du match</div><h1 class="title">Merci d’avoir suivi le match !</h1></div>
+      <div class="cond" style="display:flex;align-items:stretch;background:var(--glass)">
+        <div style="flex:1;display:flex;align-items:center;padding:0 20px;font-size:30px;font-weight:700">${esc(info.teamA)}</div>
+        <div style="display:flex;align-items:center;justify-content:center;width:78px;height:72px;background:${sc.setsA >= sc.setsB ? "var(--red)" : "var(--bord2)"};font-size:46px;font-weight:800">${sc.setsA}</div>
+        <div style="display:flex;align-items:center;justify-content:center;width:78px;height:72px;background:${sc.setsB > sc.setsA ? "var(--red)" : "var(--bord2)"};font-size:46px;font-weight:800">${sc.setsB}</div>
+        <div style="flex:1;display:flex;align-items:center;justify-content:flex-end;padding:0 20px;font-size:30px;font-weight:700">${esc(info.teamB)}</div>
+      </div>
+      ${cards ? `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">${cards}</div>` : ""}
+    </div></div>${footer(info)}`;
+}
+
+function render() {
+  if (!state) return;
+  const sc = state.score || {}, info = state.info || {}, scene = state.scene || "live";
+  const isFull = ["attente", "setbreak", "tech", "merci"].includes(scene);
+
+  show($("full"), isFull);
+  if (isFull) put($("fullContent"), fullScreen(scene, sc, info));
+
+  const onCam = !isFull;
+  show($("bug"), onCam);
+  put($("bug"), `<div class="bug-logo"><img src="logo.png" alt=""></div>
+    <div class="bug-rows">
+      <div class="bug-row"><div class="bug-serve">${sc.serve === "A" ? "<i></i>" : ""}</div><div class="bug-name">${esc(info.teamA)}</div><div class="bug-sets">${sc.setsA ?? 0}</div><div class="bug-pts">${sc.a ?? 0}</div></div>
+      <div class="bug-row"><div class="bug-serve">${sc.serve === "B" ? "<i></i>" : ""}</div><div class="bug-name">${esc(info.teamB)}</div><div class="bug-sets">${sc.setsB ?? 0}</div><div class="bug-pts" style="background:#e9e9ea">${sc.b ?? 0}</div></div>
+    </div>
+    <div class="bug-set"><small>Set</small><b>${sc.set ?? 1}</b></div>`);
+
+  const prev = sc.prev || [];
+  show($("prev"), onCam && prev.length > 0);
+  put($("prev"), prev.map((p, i) => `<div>S${i + 1} ${p[0]}–${p[1]}</div>`).join(""));
+
+  show($("banner"), scene === "timeout");
+
+  const list = partnersOf(info);
+  show($("ticker"), onCam && list.length > 0 && scene !== "timeout");
+  put($("ticker"), list.length ? `<div class="tick"><div class="tick-label">Merci à nos partenaires</div><div class="tick-band">${marquee(list, 34)}</div></div>` : "");
+  tick();
+}
+
+function tick() {
+  const box = document.getElementById("countdownBox");
+  if (!box || !state) return;
+  const k = (state.info || {}).kickoff || 0;
+  const left = Math.round((k - Date.now()) / 1000);
+  if (!k || left <= 0) { box.style.display = "none"; return; }
+  box.style.display = "flex";
+  const m = Math.floor(left / 60), s = left % 60;
+  document.getElementById("countdown").textContent = m + ":" + String(s).padStart(2, "0");
+}
+setInterval(tick, 1000);
+</script>
+</body>
+</html>

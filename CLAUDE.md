@@ -1,0 +1,86 @@
+# ECVB LIVE CONTROL — contexte du projet (à lire en premier)
+
+## Qui je suis et comment m'accompagner
+- Je suis bénévole au club de volley **ECVB Loisirs** et **débutante en développement**.
+- Réponds **en français**, de façon simple et directe.
+- **Avance une étape à la fois** : une seule manipulation par message, puis attends ma confirmation. Quand ça va trop vite, je suis perdue.
+- Pour chaque manipulation, dis précisément où cliquer. N'hésite pas à me demander une capture d'écran.
+- Avant de livrer, teste ce que tu peux (vérification de la syntaxe, rendu dans un navigateur headless avec Firebase simulé).
+
+## Le but du projet
+Diffuser les matchs du club sur **Twitch** avec **deux téléphones**, sans ordinateur, sans OBS et sans abonnement payant :
+- **Téléphone 1 (iPhone, il filme)** : l'appli **Moblin** (gratuite, iOS) diffuse sur Twitch. Un **widget « Navigateur »** affiche notre page `overlay.html` par-dessus la caméra.
+- **Téléphone 2 (télécommande, iPhone ou Android)** : notre page web `remote.html`, qui pilote le score, les scènes et les infos.
+- Les deux communiquent en temps réel via **Firebase Realtime Database** (offre gratuite Spark).
+
+## Architecture (site statique, sans étape de build)
+```
+remote.html ──write──▶ Firebase RTDB  matches/{matchId} ──onValue──▶ overlay.html (dans Moblin)
+```
+- Le **matchId** est une chaîne aléatoire de 24 caractères. Il est passé dans l'URL : `#m=…`. Ce lien secret sert de clé d'accès.
+- Le SDK Firebase est chargé depuis le CDN gstatic, en version 10.12.2, avec des imports dynamiques (voir `config.js` → `SDK`).
+- Le QR code utilise `qrcode-generator@1.4.4` depuis jsDelivr.
+- Les polices viennent de Google Fonts : Barlow Condensed pour les titres, Inter pour le texte.
+
+### Fichiers
+| Fichier | Rôle |
+|---|---|
+| `index.html` | Accueil : « Reprendre le dernier match » (localStorage `ecvb-last-match`), « Créer un nouveau match », champ « coller le lien d'un match » |
+| `remote.html` | Télécommande PWA, 3 onglets : **Score** / **Scènes** / **Infos match**. Feuille « Relier les téléphones » (QR et lien de l'overlay et de la télécommande), feuille « Corriger le score » |
+| `overlay.html` | Overlay 1280×720, fond transparent, mis à l'échelle de la fenêtre. Scènes plein écran ou sur la caméra |
+| `config.js` | Configuration Firebase, `defaultState()`, règles du volley `addPoint()`, `SCENES`, utilitaires |
+| `style.css` | Variables de couleurs, texture bordeaux, ballons en filigrane |
+| `regles-firebase.json` | Règles RTDB (déjà publiées dans la console) |
+| `manifest.json`, `icon-*.png`, `logo.png` | PWA et logo du club (détouré) |
+
+### Modèle de données : `matches/{matchId}`
+```js
+{
+  scene: "attente" | "live" | "timeout" | "setbreak" | "tech" | "merci",
+  score: { a, b, setsA, setsB, set, serve: "A"|"B", bestOf: 3|5, prev: [[25,21],…], over },
+  info: { teamA, teamB, logoB /* dataURL ou null */, competition, gym, nextMatch, social,
+          kickoff /* timestamp ms, 0 = masqué */, partners: [{ name, logo? /* dataURL webp ≤480×240 */ }] },
+  updatedAt
+}
+```
+- Règles du volley : 25 points avec 2 points d'écart, 15 au set décisif, en 3 ou 5 sets. Codées dans `addPoint()`.
+- L'historique « Annuler » est gardé localement dans la télécommande (100 états maximum).
+- Les logos sont réduits côté navigateur (canvas) et stockés en dataURL dans la base. **Firebase Storage n'est pas utilisé**, car il demande le forfait payant Blaze.
+
+### Règles de sécurité RTDB (publiées)
+Lecture et écriture interdites partout, sauf sur `matches/$matchId` quand l'identifiant fait entre 20 et 40 caractères. Il est impossible de lister les matchs.
+
+## Ce qui est en place et fonctionne (testé le 01/12/2026)
+- **Firebase** : projet `ecvb-live-control`, base dans `europe-west1` (Belgique), offre Spark. La configuration est dans `config.js`.
+- **Hébergement** : **Netlify**, projet **`ecvb-live`**, adresse https://ecvb-live.netlify.app (public). La mise à jour se fait à la main :
+  1. Sur Netlify, vérifier que le projet ouvert est bien **ecvb-live** (attention : glisser les fichiers sur l'accueil Netlify crée un nouveau projet par erreur) ;
+  2. Cliquer sur « Drop new files », déposer le dossier ;
+  3. Cliquer sur « Publish new version ».
+- **Moblin** (en français sur l'iPhone) :
+  - stream « ECVB Twitch » → Moblin → Twitch, en direct par RTMP, 720p / 30 i/s ;
+  - widget « Overlay ECVB » de type Navigateur, URL `https://ecvb-live.netlify.app/overlay.html#m=…`, 1280×720, ajouté aux scènes « Arrière » et « Avant » ;
+  - les enregistrements de test (bouton « Enregistrer ») vont dans ⚙️ → Enregistrements, pas dans la pellicule.
+- **Twitch** : chaîne `LoisirsECVB`. La clé de stream est dans Moblin. **Ne jamais demander la clé.**
+
+## Identité visuelle (validée)
+- Couleurs : fond **bordeaux texturé** (`#2b0b10`, halo rouge en haut à gauche, rayures fines), rouge maillot `#d7192a` pour les accents, blanc. Ballons de volley en filigrane (icône style Lucide).
+- **Refusé par l'utilisatrice** : le gris ou noir « brut », les traits rouges en biais, la barre rouge en haut des écrans, l'étiquette « EN DIRECT ».
+- Le logo adverse est souvent indisponible : tout doit fonctionner sans lui.
+- Partenaires : un logo ou un simple nom. Ils défilent dans un bandeau « Merci à nos partenaires ». L'écran de pause alterne partenaires et score (cycle de 24 s).
+
+## Problèmes connus / pièges
+- Sur iPhone, Safari et l'app ajoutée à l'écran d'accueil ont chacun leur **propre localStorage**, donc « Reprendre » peut être vide. C'est pour ça que le champ « coller un lien » existe sur l'accueil.
+- « Créer un nouveau match » change le lien. Il faut alors recoller l'URL dans le widget Moblin. Pour enchaîner les matchs, utiliser **« Nouveau match (même lien) »** dans l'onglet Score.
+- Après une mise à jour du site, il faut fermer et rouvrir Moblin pour recharger l'overlay.
+- Sur le PC de l'utilisatrice (box à la maison), le site renvoie `ERR_SSL_PROTOCOL_ERROR`. C'est probablement l'analyse HTTPS de l'antivirus. Pas bloquant.
+- Il n'y a pas de test automatisé : tester avec un serveur local et un faux module Firebase (`onValue`, `update`, `set`) si besoin.
+
+## Idées pour la suite (non faites)
+1. Compositions d'équipes (joueurs et numéros) et une scène « Présentation des équipes ».
+2. Message personnalisé (bandeau texte) depuis la télécommande.
+3. Écran « Résultat du set » automatique à la fin d'un set.
+4. Option : sauvegarder les partenaires au niveau du club (et non du match) pour qu'ils survivent à un « Créer un nouveau match ».
+5. Faciliter le déploiement (Netlify CLI ou GitHub), à expliquer très pas à pas, ou garder le dépôt manuel.
+
+## Maquettes de référence
+Canevas Claude Design « ECVB Live Control — Maquettes » (https://claude.ai/artifact/HttgxbR8V8r7cEL9qrSHHY) : overlays Live, Pause, Attente, Merci, et télécommande Score, Scènes, Infos.

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2b0b10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>ECVB Live Control</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .box { position: relative; z-index: 1; width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
+  .box img { width: 150px; }
+  h1 { margin: 0; font: 800 34px var(--cond); letter-spacing: .05em; }
+  p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
+  a, button { width: 100%; min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 12px; border: 1px solid var(--line); background: var(--dark); color: #fff; font-size: 17px; font-weight: 700; text-decoration: none; }
+  .primary { background: var(--red); border-color: var(--red); }
+</style>
+</head>
+<body class="tex">
+<div class="box">
+  <img src="logo.png" alt="ECVB Loisirs">
+  <h1>ECVB LIVE CONTROL</h1>
+  <p>Télécommande des retransmissions Twitch du club.</p>
+  <a id="resume" class="primary" href="#" hidden>Reprendre le dernier match</a>
+  <button type="button" id="new">Créer un nouveau match</button>
+  <p id="warn" hidden style="font-size:13px">⚠️ « Créer un nouveau match » change le lien : il faudrait le recoller dans Moblin. Pour enchaîner les matchs, préfère « Reprendre », puis « Nouveau match (même lien) » dans l’onglet Score.</p>
+  <div style="width:100%;display:flex;flex-direction:column;gap:8px;margin-top:8px;text-align:left">
+    <label for="join" style="font-size:13px;color:var(--muted)">Ou colle le lien d’un match (lien de la télécommande ou de l’overlay Moblin) :</label>
+    <input id="join" type="url" placeholder="https://ecvb-live.netlify.app/…#m=…" style="width:100%;min-height:52px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--dark);color:#fff;font-size:16px">
+    <button type="button" id="joinGo">Ouvrir ce match</button>
+    <p id="joinErr" hidden style="color:#ffb4bb;font-size:13px">Lien non reconnu : il doit contenir « #m= ».</p>
+  </div>
+</div>
+<script type="module">
+import { newMatchId } from "./config.js";
+document.getElementById("new").onclick = () => { location.href = "remote.html#m=" + newMatchId(); };
+let last = null; try { last = localStorage.getItem("ecvb-last-match"); } catch (e) {}
+if (last) { const r = document.getElementById("resume"); r.hidden = false; r.href = "remote.html#m=" + last; document.getElementById("warn").hidden = false; }
+else { document.getElementById("new").classList.add("primary"); }
+document.getElementById("joinGo").onclick = () => {
+  const m = document.getElementById("join").value.match(/m=([A-Za-z0-9]{20,})/);
+  if (!m) { document.getElementById("joinErr").hidden = false; return; }
+  location.href = "remote.html#m=" + m[1];
+};
+</script>
+</body>
+</html>

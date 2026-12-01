@@ -1,0 +1,12 @@
+Bonjour ! Je reprends avec toi le projet « ECVB Live Control » : une régie mobile pour diffuser les matchs de volley de mon club (ECVB Loisirs) sur Twitch avec deux téléphones, sans ordinateur.
+
+Tout le contexte est dans le fichier CLAUDE.md à la racine du dossier : architecture (pages web statiques + Firebase Realtime Database + Netlify + l'appli Moblin sur iPhone), modèle de données, ce qui est déjà en place et testé, choix de design validés, problèmes connus et idées pour la suite. Lis-le en entier avant de faire quoi que ce soit.
+
+Important pour moi :
+- Je suis débutante en développement : explique simplement, en français.
+- Avance UNE étape à la fois et attends que je te confirme avant de passer à la suite.
+- Dis-moi exactement où cliquer pour chaque manipulation (Netlify, Firebase, Moblin…).
+- Ne me demande jamais ma clé de stream Twitch.
+- La version actuelle fonctionne en conditions réelles : ne casse rien. Teste avant de me livrer une mise à jour.
+
+Pour commencer : lis CLAUDE.md et les fichiers, puis résume-moi en quelques lignes ce que tu as compris, et propose-moi la prochaine amélioration.

@@ -1,0 +1,34 @@
+@import url("https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap");
+
+:root {
+  --red: #d7192a;
+  --bord: #2b0b10;
+  --bord2: #4a121a;
+  --dark: #1c070a;
+  --glass: rgba(20, 5, 8, 0.55);
+  --line: rgba(255, 255, 255, 0.14);
+  --muted: #dcbcbf;
+  --yellow: #f5c400;
+  --green: #3ecf6b;
+  --cond: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --sans: Inter, system-ui, -apple-system, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: var(--sans); color: #fff; }
+button { font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+.tex {
+  background-color: var(--bord);
+  background-image:
+    radial-gradient(110% 80% at 10% 0%, rgba(215, 25, 42, 0.35), transparent 60%),
+    radial-gradient(90% 80% at 100% 100%, rgba(0, 0, 0, 0.45), transparent 65%),
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0 2px, transparent 2px 12px);
+}
+
+.balls { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.balls svg { position: absolute; fill: none; stroke: #fff; stroke-width: 0.9; stroke-linecap: round; }
+.cond { font-family: var(--cond); text-transform: uppercase; }
+
+[hidden] { display: none !important; }

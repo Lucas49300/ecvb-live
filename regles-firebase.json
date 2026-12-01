@@ -1,0 +1,12 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "matches": {
+      "$matchId": {
+        ".read": "$matchId.length >= 20",
+        ".write": "$matchId.length >= 20 && $matchId.length <= 40"
+      }
+    }
+  }
+}
