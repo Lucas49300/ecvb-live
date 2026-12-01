@@ -29,13 +29,14 @@
   <p id="warn" hidden style="font-size:13px">⚠️ « Créer un nouveau match » change le lien : il faudrait le recoller dans Moblin. Pour enchaîner les matchs, préfère « Reprendre », puis « Nouveau match (même lien) » dans l’onglet Score.</p>
   <div style="width:100%;display:flex;flex-direction:column;gap:8px;margin-top:8px;text-align:left">
     <label for="join" style="font-size:13px;color:var(--muted)">Ou colle le lien d’un match (lien de la télécommande ou de l’overlay Moblin) :</label>
-    <input id="join" type="url" placeholder="https://ecvb-live.netlify.app/…#m=…" style="width:100%;min-height:52px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--dark);color:#fff;font-size:16px">
+    <input id="join" type="url" placeholder="https://…/remote.html#m=…" style="width:100%;min-height:52px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--dark);color:#fff;font-size:16px">
     <button type="button" id="joinGo">Ouvrir ce match</button>
     <p id="joinErr" hidden style="color:#ffb4bb;font-size:13px">Lien non reconnu : il doit contenir « #m= ».</p>
   </div>
 </div>
 <script type="module">
 import { newMatchId } from "./config.js";
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 document.getElementById("new").onclick = () => { location.href = "remote.html#m=" + newMatchId(); };
 let last = null; try { last = localStorage.getItem("ecvb-last-match"); } catch (e) {}
 if (last) { const r = document.getElementById("resume"); r.hidden = false; r.href = "remote.html#m=" + last; document.getElementById("warn").hidden = false; }

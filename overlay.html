@@ -70,7 +70,9 @@
   .phB { opacity: 0; animation: fb 24s infinite; }
   .pcard { width: 260px; height: 130px; flex-shrink: 0; border-radius: 12px; background: #fff; color: var(--bord); display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px 16px; font: 700 26px/1.05 var(--cond); text-transform: uppercase; overflow: hidden; overflow-wrap: anywhere; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
 
-  #offline { position: absolute; top: 8px; right: 8px; width: 12px; height: 12px; border-radius: 50%; background: #ff9800; display: none; }
+  /* Petit « flash » sur le score quand un point est marqué (lisible même à 10-15 images/s dans Moblin) */
+  @keyframes bump { 0% { background: var(--yellow); transform: scale(1.18); } 60% { background: var(--yellow); transform: scale(1); } 100% { transform: scale(1); } }
+  .bug-pts.bump { animation: bump .9s ease-out; }
 </style>
 </head>
 <body>
@@ -83,13 +85,12 @@
   <div id="prev" class="layer hidden"></div>
   <div id="banner" class="layer hidden"><div>Temps mort</div></div>
   <div id="ticker" class="layer hidden"></div>
-  <div id="offline" title="Connexion perdue"></div>
 </div>
 
 <script type="module">
 import { firebaseConfig, SDK, esc, matchIdFromHash } from "./config.js";
 const { initializeApp } = await import(SDK + "firebase-app.js");
-const { getDatabase, ref, onValue } = await import(SDK + "firebase-database.js");
+const { getDatabase, ref, onValue, set, onDisconnect, serverTimestamp } = await import(SDK + "firebase-database.js");
 
 const $ = (id) => document.getElementById(id);
 const stage = $("stage");
@@ -114,10 +115,25 @@ if (!id) {
 }
 
 const db = getDatabase(initializeApp(firebaseConfig));
-onValue(ref(db, ".info/connected"), (s) => { $("offline").style.display = s.val() ? "none" : "block"; });
 
+// Signale à la télécommande que l'overlay est bien ouvert (affiché dans la télécommande,
+// plus rien d'affiché à l'écran pour les spectateurs).
 let state = null;
-onValue(ref(db, "matches/" + id), (snap) => { state = snap.val(); render(); });
+const presRef = ref(db, "matches/" + id + "/overlay");
+let connected = false, present = false, pending = false, fails = 0;
+function goOnline() {
+  if (!connected || pending || fails >= 3 || !state || !state.score || !state.info) return;
+  if (present && state.overlay && state.overlay.online) return;
+  pending = true; present = true;
+  onDisconnect(presRef).set({ online: false, at: serverTimestamp() })
+    .then(() => set(presRef, { online: true, at: serverTimestamp() }))
+    .then(() => { fails = 0; })
+    .catch(() => { present = false; fails++; })
+    .finally(() => { pending = false; });
+}
+onValue(ref(db, ".info/connected"), (s) => { connected = !!s.val(); if (!connected) present = false; goOnline(); });
+
+onValue(ref(db, "matches/" + id), (snap) => { state = snap.val(); render(); goOnline(); });
 
 function partnersOf(info) {
   return (info.partners || []).map((p) => (typeof p === "string" ? { name: p } : p)).filter((p) => p && (p.name || p.logo));
@@ -213,6 +229,8 @@ function fullScreen(scene, sc, info) {
     </div></div>${footer(info)}`;
 }
 
+let last = null;
+const bumpUntil = { a: 0, b: 0 };
 function render() {
   if (!state) return;
   const sc = state.score || {}, info = state.info || {}, scene = state.scene || "live";
@@ -223,16 +241,23 @@ function render() {
 
   const onCam = !isFull;
   show($("bug"), onCam);
+  const a = Number(sc.a) || 0, b = Number(sc.b) || 0;
+  // Flash uniquement quand un point est ajouté (pas au chargement ni quand on corrige vers le bas)
+  const now = Date.now();
+  if (last && a > last.a) bumpUntil.a = now + 900;
+  if (last && b > last.b) bumpUntil.b = now + 900;
+  last = { a, b };
+  const bumpA = now < bumpUntil.a ? " bump" : "", bumpB = now < bumpUntil.b ? " bump" : "";
   put($("bug"), `<div class="bug-logo"><img src="logo.png" alt=""></div>
     <div class="bug-rows">
-      <div class="bug-row"><div class="bug-serve">${sc.serve === "A" ? "<i></i>" : ""}</div><div class="bug-name">${esc(info.teamA)}</div><div class="bug-sets">${sc.setsA ?? 0}</div><div class="bug-pts">${sc.a ?? 0}</div></div>
-      <div class="bug-row"><div class="bug-serve">${sc.serve === "B" ? "<i></i>" : ""}</div><div class="bug-name">${esc(info.teamB)}</div><div class="bug-sets">${sc.setsB ?? 0}</div><div class="bug-pts" style="background:#e9e9ea">${sc.b ?? 0}</div></div>
+      <div class="bug-row"><div class="bug-serve">${sc.serve === "A" ? "<i></i>" : ""}</div><div class="bug-name">${esc(info.teamA)}</div><div class="bug-sets">${Number(sc.setsA) || 0}</div><div class="bug-pts${bumpA}">${a}</div></div>
+      <div class="bug-row"><div class="bug-serve">${sc.serve === "B" ? "<i></i>" : ""}</div><div class="bug-name">${esc(info.teamB)}</div><div class="bug-sets">${Number(sc.setsB) || 0}</div><div class="bug-pts${bumpB}" style="background:#e9e9ea">${b}</div></div>
     </div>
-    <div class="bug-set"><small>Set</small><b>${sc.set ?? 1}</b></div>`);
+    <div class="bug-set"><small>Set</small><b>${Number(sc.set) || 1}</b></div>`);
 
   const prev = sc.prev || [];
   show($("prev"), onCam && prev.length > 0);
-  put($("prev"), prev.map((p, i) => `<div>S${i + 1} ${p[0]}–${p[1]}</div>`).join(""));
+  put($("prev"), prev.map((p, i) => `<div>S${i + 1} ${Number(p[0])}–${Number(p[1])}</div>`).join(""));
 
   show($("banner"), scene === "timeout");
 

@@ -4,8 +4,57 @@
     ".write": false,
     "matches": {
       "$matchId": {
-        ".read": "$matchId.length >= 20",
-        ".write": "$matchId.length >= 20 && $matchId.length <= 40"
+        ".read": "$matchId.length >= 20 && $matchId.length <= 40",
+        ".write": "$matchId.length >= 20 && $matchId.length <= 40",
+        ".validate": "newData.hasChildren(['scene', 'score', 'info'])",
+        "scene": { ".validate": "newData.isString() && newData.val().matches(/^(attente|live|timeout|setbreak|tech|merci)$/)" },
+        "updatedAt": { ".validate": "newData.isNumber()" },
+        "overlay": {
+          ".validate": "newData.hasChildren(['online'])",
+          "online": { ".validate": "newData.isBoolean()" },
+          "at": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        },
+        "score": {
+          ".validate": "newData.hasChildren(['a', 'b', 'setsA', 'setsB', 'set', 'serve', 'bestOf'])",
+          "a": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99" },
+          "b": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99" },
+          "setsA": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3" },
+          "setsB": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3" },
+          "set": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 5" },
+          "serve": { ".validate": "newData.val() === 'A' || newData.val() === 'B'" },
+          "bestOf": { ".validate": "newData.val() === 3 || newData.val() === 5" },
+          "over": { ".validate": "newData.isBoolean()" },
+          "prev": {
+            "$i": {
+              ".validate": "$i.matches(/^[0-4]$/) && newData.hasChildren(['0', '1'])",
+              "0": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99" },
+              "1": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99" },
+              "$other": { ".validate": false }
+            }
+          },
+          "$other": { ".validate": false }
+        },
+        "info": {
+          "teamA": { ".validate": "newData.isString() && newData.val().length <= 100" },
+          "teamB": { ".validate": "newData.isString() && newData.val().length <= 100" },
+          "competition": { ".validate": "newData.isString() && newData.val().length <= 100" },
+          "gym": { ".validate": "newData.isString() && newData.val().length <= 100" },
+          "nextMatch": { ".validate": "newData.isString() && newData.val().length <= 150" },
+          "social": { ".validate": "newData.isString() && newData.val().length <= 150" },
+          "kickoff": { ".validate": "newData.isNumber()" },
+          "logoB": { ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length <= 500000" },
+          "partners": {
+            "$i": {
+              ".validate": "$i.matches(/^1?[0-9]$/) && (newData.isString() ? newData.val().length <= 100 : newData.hasChildren(['name']))",
+              "name": { ".validate": "newData.isString() && newData.val().length <= 100" },
+              "logo": { ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length <= 500000" },
+              "$other": { ".validate": false }
+            }
+          },
+          "$other": { ".validate": false }
+        },
+        "$other": { ".validate": false }
       }
     }
   }

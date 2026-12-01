@@ -30,7 +30,8 @@ remote.html ──write──▶ Firebase RTDB  matches/{matchId} ──onValue�
 | `overlay.html` | Overlay 1280×720, fond transparent, mis à l'échelle de la fenêtre. Scènes plein écran ou sur la caméra |
 | `config.js` | Configuration Firebase, `defaultState()`, règles du volley `addPoint()`, `SCENES`, utilitaires |
 | `style.css` | Variables de couleurs, texture bordeaux, ballons en filigrane |
-| `regles-firebase.json` | Règles RTDB (déjà publiées dans la console) |
+| `regles-firebase.json` | Règles RTDB avec validation des données (à copier-coller dans la console Firebase → Realtime Database → Règles) |
+| `sw.js` | Service worker : met le site en cache pour que l'appli s'ouvre même avec un réseau faible (réseau d'abord, cache en secours). Changer `VERSION` pour vider le cache |
 | `manifest.json`, `icon-*.png`, `logo.png` | PWA et logo du club (détouré) |
 
 ### Modèle de données : `matches/{matchId}`
@@ -40,15 +41,18 @@ remote.html ──write──▶ Firebase RTDB  matches/{matchId} ──onValue�
   score: { a, b, setsA, setsB, set, serve: "A"|"B", bestOf: 3|5, prev: [[25,21],…], over },
   info: { teamA, teamB, logoB /* dataURL ou null */, competition, gym, nextMatch, social,
           kickoff /* timestamp ms, 0 = masqué */, partners: [{ name, logo? /* dataURL webp ≤480×240 */ }] },
+  overlay: { online, at }  // écrit par overlay.html (présence + onDisconnect), affiché dans la télécommande
   updatedAt
 }
 ```
 - Règles du volley : 25 points avec 2 points d'écart, 15 au set décisif, en 3 ou 5 sets. Codées dans `addPoint()`.
+- Le score est modifié avec `runTransaction` (fonction `changeScore()` dans remote.html) : deux télécommandes peuvent marquer en même temps sans perdre de point.
 - L'historique « Annuler » est gardé localement dans la télécommande (100 états maximum).
 - Les logos sont réduits côté navigateur (canvas) et stockés en dataURL dans la base. **Firebase Storage n'est pas utilisé**, car il demande le forfait payant Blaze.
 
-### Règles de sécurité RTDB (publiées)
+### Règles de sécurité RTDB
 Lecture et écriture interdites partout, sauf sur `matches/$matchId` quand l'identifiant fait entre 20 et 40 caractères. Il est impossible de lister les matchs.
+Depuis le 01/12/2026, `regles-firebase.json` valide aussi la forme des données (champs autorisés, nombres bornés, textes ≤ 100–150 caractères, logos ≤ 500 Ko, 20 partenaires max). **Si un nouveau champ est ajouté au modèle, il faut l'ajouter aussi dans les règles**, sinon l'écriture est refusée.
 
 ## Ce qui est en place et fonctionne (testé le 01/12/2026)
 - **Firebase** : projet `ecvb-live-control`, base dans `europe-west1` (Belgique), offre Spark. La configuration est dans `config.js`.
@@ -69,11 +73,13 @@ Lecture et écriture interdites partout, sauf sur `matches/$matchId` quand l'ide
 - Partenaires : un logo ou un simple nom. Ils défilent dans un bandeau « Merci à nos partenaires ». L'écran de pause alterne partenaires et score (cycle de 24 s).
 
 ## Problèmes connus / pièges
+- **Badge « Powered by Netlify »** : depuis août 2026, Netlify l'injecte sur toutes les pages des projets gratuits (y compris overlay.html, donc visible sur le stream). Non désactivable en gratuit → migration vers GitHub Pages prévue.
+- **Animations saccadées ou invisibles dans Moblin** : le widget Navigateur ne capture la page que quelques fois par seconde. Réglage du widget : « Base FPS » (1 à 15) → mettre 15. Le mode du widget doit être celui qui rafraîchit l'image en continu (pas « audio seulement »). Concevoir les animations pour qu'elles restent lisibles à 10–15 i/s.
 - Sur iPhone, Safari et l'app ajoutée à l'écran d'accueil ont chacun leur **propre localStorage**, donc « Reprendre » peut être vide. C'est pour ça que le champ « coller un lien » existe sur l'accueil.
 - « Créer un nouveau match » change le lien. Il faut alors recoller l'URL dans le widget Moblin. Pour enchaîner les matchs, utiliser **« Nouveau match (même lien) »** dans l'onglet Score.
 - Après une mise à jour du site, il faut fermer et rouvrir Moblin pour recharger l'overlay.
 - Sur le PC de l'utilisatrice (box à la maison), le site renvoie `ERR_SSL_PROTOCOL_ERROR`. C'est probablement l'analyse HTTPS de l'antivirus. Pas bloquant.
-- Il n'y a pas de test automatisé : tester avec un serveur local et un faux module Firebase (`onValue`, `update`, `set`) si besoin.
+- Il n'y a pas de test automatisé dans le dépôt : tester avec un serveur local et un faux module Firebase (`onValue`, `update`, `set`, `runTransaction`, `onDisconnect`, `serverTimestamp`) chargé à la place de `SDK`.
 
 ## Idées pour la suite (non faites)
 1. Compositions d'équipes (joueurs et numéros) et une scène « Présentation des équipes ».

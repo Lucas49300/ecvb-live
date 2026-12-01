@@ -34,6 +34,8 @@
   .preview b { font: 700 20px var(--cond); text-transform: uppercase; }
   .preview span { font-size: 12px; color: var(--muted); }
 
+  .ovl { display: flex; align-items: center; gap: 8px; margin-top: -4px; padding: 0 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .ovl.ok { color: #fff; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .h { font: 700 22px var(--cond); text-transform: uppercase; }
   .seg { display: flex; background: var(--dark); border-radius: 8px; padding: 3px; }
@@ -112,8 +114,9 @@
   <main>
     <div class="preview">
       <div class="live"></div>
-      <div><small>À l’antenne</small><b id="pvScene">—</b><br><span id="pvScore"></span></div>
+      <div style="flex:1;min-width:0"><small>À l’antenne</small><b id="pvScene">—</b><br><span id="pvScore"></span></div>
     </div>
+    <div class="ovl" id="pvOverlay"><span class="dot"></span><span>Overlay : en attente du téléphone qui filme</span></div>
 
     <!-- SCORE -->
     <section class="tab on" id="tab-score">
@@ -243,8 +246,9 @@
 <div class="toast" id="toast"></div>
 
 <script type="module">
-import { firebaseConfig, SDK, defaultState, addPoint, matchIdFromHash, SCENES } from "./config.js";
+import { firebaseConfig, SDK, defaultState, addPoint, matchIdFromHash, SCENES, esc } from "./config.js";
 const $ = (id) => document.getElementById(id);
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 const id = matchIdFromHash();
 if (!id) { location.replace("index.html"); throw new Error("no id"); }
@@ -265,9 +269,10 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 
 // Firebase
 const { initializeApp } = await import(SDK + "firebase-app.js");
-const { getDatabase, ref, onValue, set, update } = await import(SDK + "firebase-database.js");
+const { getDatabase, ref, onValue, set, update, runTransaction } = await import(SDK + "firebase-database.js");
 const db = getDatabase(initializeApp(firebaseConfig));
 const matchRef = ref(db, "matches/" + id);
+const scoreRef = ref(db, "matches/" + id + "/score");
 
 onValue(ref(db, ".info/connected"), (s) => {
   const ok = !!s.val();
@@ -278,7 +283,7 @@ onValue(ref(db, ".info/connected"), (s) => {
 let state = null, history = [], loaded = false, infoDirty = false;
 onValue(matchRef, (snap) => {
   const v = snap.val();
-  if (!v) { if (!loaded) { loaded = true; set(matchRef, defaultState()); } return; }
+  if (!v || !v.score || !v.info) { if (!loaded) { loaded = true; set(matchRef, defaultState()); } return; }
   loaded = true;
   state = v;
   state.score.prev = state.score.prev || [];
@@ -287,37 +292,45 @@ onValue(matchRef, (snap) => {
   if (!infoDirty) fillInfo();
 }, (err) => { $("status").textContent = "Accès refusé"; console.error(err); });
 
-function saveScore(next) {
+// Modifie le score de façon sûre : si deux télécommandes appuient en même temps,
+// Firebase rejoue le calcul sur la dernière valeur au lieu d'écraser un point.
+function changeScore(fn) {
+  if (!state) return;
   history.push(JSON.parse(JSON.stringify(state.score)));
   if (history.length > 100) history.shift();
-  update(matchRef, { score: next, updatedAt: Date.now() });
+  runTransaction(scoreRef, (cur) => {
+    if (!cur) return cur;
+    cur.prev = cur.prev || [];
+    return fn(cur);
+  }).catch((err) => { console.error(err); toast("Échec de l’envoi, réessaie"); });
+  update(matchRef, { updatedAt: Date.now() });
 }
 
 // Score
 document.querySelectorAll("[data-plus]").forEach((b) => b.addEventListener("click", () => {
   if (!state) return;
   if (navigator.vibrate) navigator.vibrate(15);
-  saveScore(addPoint(state.score, b.dataset.plus));
+  changeScore((s) => addPoint(s, b.dataset.plus));
 }));
 document.querySelectorAll("[data-minus]").forEach((b) => b.addEventListener("click", () => {
   if (!state) return;
-  const s = JSON.parse(JSON.stringify(state.score)), k = b.dataset.minus === "A" ? "a" : "b";
-  if (s[k] > 0) { s[k]--; saveScore(s); }
+  const k = b.dataset.minus === "A" ? "a" : "b";
+  if (state.score[k] > 0) changeScore((s) => { if (s[k] > 0) s[k]--; return s; });
 }));
 document.querySelectorAll("[data-serve]").forEach((b) => b.addEventListener("click", () => {
-  if (!state) return;
-  saveScore(Object.assign({}, state.score, { serve: b.dataset.serve }));
+  changeScore((s) => { s.serve = b.dataset.serve; return s; });
 }));
-$("swap").addEventListener("click", () => { if (state) saveScore(Object.assign({}, state.score, { serve: state.score.serve === "A" ? "B" : "A" })); });
+$("swap").addEventListener("click", () => changeScore((s) => { s.serve = s.serve === "A" ? "B" : "A"; return s; }));
 $("undo").addEventListener("click", () => {
   if (!history.length) { toast("Rien à annuler"); return; }
   update(matchRef, { score: history.pop(), updatedAt: Date.now() });
 });
 document.querySelectorAll("[data-bo]").forEach((b) => b.addEventListener("click", () => {
-  if (state) saveScore(Object.assign({}, state.score, { bestOf: Number(b.dataset.bo) }));
+  changeScore((s) => { s.bestOf = Number(b.dataset.bo); return s; });
 }));
 let resetArmed = false;
 $("reset").addEventListener("click", () => {
+  if (!state) return;
   const label = "Nouveau match (même lien)";
   if (!resetArmed) { resetArmed = true; $("reset").textContent = "Appuie encore pour confirmer"; setTimeout(() => { resetArmed = false; $("reset").textContent = label; }, 3000); return; }
   resetArmed = false; $("reset").textContent = label;
@@ -340,13 +353,14 @@ $("fixOpen").addEventListener("click", () => {
 });
 $("fixClose").addEventListener("click", () => $("fixSheet").classList.remove("on"));
 $("fixSave").addEventListener("click", () => {
-  const n = (id, min, max) => Math.max(min, Math.min(max, parseInt($(id).value, 10) || 0));
-  const s = Object.assign({}, state.score, {
-    a: n("fxA", 0, 99), b: n("fxB", 0, 99), setsA: n("fxSA", 0, 3), setsB: n("fxSB", 0, 3), set: n("fxSet", 1, 5), over: false
+  const n = (el, min, max) => Math.max(min, Math.min(max, parseInt($(el).value, 10) || 0));
+  const fix = { a: n("fxA", 0, 99), b: n("fxB", 0, 99), setsA: n("fxSA", 0, 3), setsB: n("fxSB", 0, 3), set: n("fxSet", 1, 5), over: false };
+  changeScore((s) => {
+    Object.assign(s, fix);
+    const need = s.bestOf === 5 ? 3 : 2;
+    if (s.setsA >= need || s.setsB >= need) s.over = true;
+    return s;
   });
-  const need = s.bestOf === 5 ? 3 : 2;
-  if (s.setsA >= need || s.setsB >= need) s.over = true;
-  saveScore(s);
   $("fixSheet").classList.remove("on");
   toast("Score corrigé");
 });
@@ -374,10 +388,10 @@ const TRASH = '<svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/
 const UP = '<svg viewBox="0 0 24 24"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>';
 function escAttr(t) { return String(t || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 function drawDraft() {
-  $("logoBThumb").innerHTML = draft.logoB ? `<img src="${draft.logoB}" alt="Logo adverse">` : '<span style="font-size:11px;color:#6b7077;text-align:center">Pas de logo</span>';
+  $("logoBThumb").innerHTML = draft.logoB ? `<img src="${esc(draft.logoB)}" alt="Logo adverse">` : '<span style="font-size:11px;color:#6b7077;text-align:center">Pas de logo</span>';
   $("logoBClear").hidden = !draft.logoB;
   $("pList").innerHTML = draft.partners.length ? draft.partners.map((p, i) => `<div class="p-item">
-      <div class="thumb sm">${p.logo ? `<img src="${p.logo}" alt="">` : "Aa"}</div>
+      <div class="thumb sm">${p.logo ? `<img src="${esc(p.logo)}" alt="">` : "Aa"}</div>
       <input type="text" maxlength="40" value="${escAttr(p.name)}" data-pi="${i}" placeholder="Nom du partenaire" aria-label="Nom du partenaire">
       ${i > 0 ? `<button class="icon-btn" type="button" data-pup="${i}" aria-label="Monter">${UP}</button>` : ""}
       <button class="icon-btn" type="button" data-pdel="${i}" aria-label="Supprimer">${TRASH}</button>
@@ -414,7 +428,7 @@ $("pAddLogo").addEventListener("change", async (e) => {
   const files = Array.from(e.target.files || []);
   for (const f of files) {
     if (draft.partners.length >= 20) { toast("20 partenaires maximum"); break; }
-    try { draft.partners.push({ name: f.name.replace(/\.[^.]+$/, ""), logo: await shrink(f, 480, 240) }); }
+    try { draft.partners.push({ name: f.name.replace(/\.[^.]+$/, "").slice(0, 40), logo: await shrink(f, 480, 240) }); }
     catch (err) { toast("Image illisible : " + f.name); }
   }
   e.target.value = ""; drawDraft(); markDirty();
@@ -456,7 +470,11 @@ function render() {
   $("setLabel").textContent = "Set " + s.set + (s.set === s.bestOf ? " · tie-break 15 pts" : " · 25 pts");
   $("overBox").hidden = !s.over;
   $("overBox").textContent = "Fin du match — " + (s.setsA > s.setsB ? i.teamA : i.teamB);
-  $("prevChips").innerHTML = s.prev.length ? s.prev.map((p, k) => `<div>S${k + 1}  ${p[0]}–${p[1]}</div>`).join("") : '<span class="hint">Aucun set terminé</span>';
+  $("prevChips").innerHTML = s.prev.length ? s.prev.map((p, k) => `<div>S${k + 1}  ${Number(p[0])}–${Number(p[1])}</div>`).join("") : '<span class="hint">Aucun set terminé</span>';
+  const ov = state.overlay && state.overlay.online;
+  $("pvOverlay").classList.toggle("ok", !!ov);
+  $("pvOverlay").querySelector(".dot").classList.toggle("ok", !!ov);
+  $("pvOverlay").lastElementChild.textContent = ov ? "Overlay connecté sur le téléphone qui filme" : "Overlay : en attente du téléphone qui filme";
   const sc = SCENES.find((x) => x.id === state.scene);
   $("pvScene").textContent = sc ? sc.name : "—";
   $("pvScore").textContent = `${i.teamA} ${s.a}–${s.b} ${i.teamB} · Set ${s.set} · Sets ${s.setsA}–${s.setsB}`;
