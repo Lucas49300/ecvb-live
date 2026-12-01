@@ -56,13 +56,11 @@ Depuis le 01/12/2026, `regles-firebase.json` valide aussi la forme des données 
 
 ## Ce qui est en place et fonctionne (testé le 01/12/2026)
 - **Firebase** : projet `ecvb-live-control`, base dans `europe-west1` (Belgique), offre Spark. La configuration est dans `config.js`.
-- **Hébergement** : **Netlify**, projet **`ecvb-live`**, adresse https://ecvb-live.netlify.app (public). La mise à jour se fait à la main :
-  1. Sur Netlify, vérifier que le projet ouvert est bien **ecvb-live** (attention : glisser les fichiers sur l'accueil Netlify crée un nouveau projet par erreur) ;
-  2. Cliquer sur « Drop new files », déposer le dossier ;
-  3. Cliquer sur « Publish new version ».
+- **Hébergement** : **GitHub Pages**, dépôt public https://github.com/Lucas49300/ecvb-live (branche `main`, racine), adresse **https://lucas49300.github.io/ecvb-live/**. Mise à jour : `git push` sur `main` → le site est republié tout seul en 1 à 2 minutes. GitHub met les pages en cache jusqu'10 minutes : après une mise à jour, attendre ~10 min puis fermer et rouvrir Moblin.
+  - Ancien hébergement : Netlify (https://ecvb-live.netlify.app), abandonné le 01/12/2026 à cause du badge « Powered by Netlify » imposé en gratuit. À supprimer une fois la migration validée en live.
 - **Moblin** (en français sur l'iPhone) :
   - stream « ECVB Twitch » → Moblin → Twitch, en direct par RTMP, 720p / 30 i/s ;
-  - widget « Overlay ECVB » de type Navigateur, URL `https://ecvb-live.netlify.app/overlay.html#m=…`, 1280×720, ajouté aux scènes « Arrière » et « Avant » ;
+  - widget « Overlay ECVB » de type Navigateur, URL `https://lucas49300.github.io/ecvb-live/overlay.html#m=…`, réglage « Base FPS » à 15, 1280×720, ajouté aux scènes « Arrière » et « Avant » ;
   - les enregistrements de test (bouton « Enregistrer ») vont dans ⚙️ → Enregistrements, pas dans la pellicule.
 - **Twitch** : chaîne `LoisirsECVB`. La clé de stream est dans Moblin. **Ne jamais demander la clé.**
 
@@ -73,7 +71,7 @@ Depuis le 01/12/2026, `regles-firebase.json` valide aussi la forme des données 
 - Partenaires : un logo ou un simple nom. Ils défilent dans un bandeau « Merci à nos partenaires ». L'écran de pause alterne partenaires et score (cycle de 24 s).
 
 ## Problèmes connus / pièges
-- **Badge « Powered by Netlify »** : depuis août 2026, Netlify l'injecte sur toutes les pages des projets gratuits (y compris overlay.html, donc visible sur le stream). Non désactivable en gratuit → migration vers GitHub Pages prévue.
+- **Badge « Powered by Netlify »** : depuis août 2026, Netlify l'injecte sur toutes les pages des projets gratuits (y compris overlay.html, donc visible sur le stream). Non désactivable en gratuit → d'où la migration vers GitHub Pages (faite le 01/12/2026).
 - **Animations saccadées ou invisibles dans Moblin** : le widget Navigateur ne capture la page que quelques fois par seconde. Réglage du widget : « Base FPS » (1 à 15) → mettre 15. Le mode du widget doit être celui qui rafraîchit l'image en continu (pas « audio seulement »). Concevoir les animations pour qu'elles restent lisibles à 10–15 i/s.
 - Sur iPhone, Safari et l'app ajoutée à l'écran d'accueil ont chacun leur **propre localStorage**, donc « Reprendre » peut être vide. C'est pour ça que le champ « coller un lien » existe sur l'accueil.
 - « Créer un nouveau match » change le lien. Il faut alors recoller l'URL dans le widget Moblin. Pour enchaîner les matchs, utiliser **« Nouveau match (même lien) »** dans l'onglet Score.
@@ -86,7 +84,6 @@ Depuis le 01/12/2026, `regles-firebase.json` valide aussi la forme des données 
 2. Message personnalisé (bandeau texte) depuis la télécommande.
 3. Écran « Résultat du set » automatique à la fin d'un set.
 4. Option : sauvegarder les partenaires au niveau du club (et non du match) pour qu'ils survivent à un « Créer un nouveau match ».
-5. Faciliter le déploiement (Netlify CLI ou GitHub), à expliquer très pas à pas, ou garder le dépôt manuel.
 
 ## Maquettes de référence
 Canevas Claude Design « ECVB Live Control — Maquettes » (https://claude.ai/artifact/HttgxbR8V8r7cEL9qrSHHY) : overlays Live, Pause, Attente, Merci, et télécommande Score, Scènes, Infos.
