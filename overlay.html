@@ -38,8 +38,12 @@
 
   /* Bandeau partenaires */
   @keyframes mq { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-  .mq { display: flex; gap: 28px; width: max-content; animation: mq var(--dur, 24s) linear infinite; }
-  .mq > .it { flex-shrink: 0; display: flex; align-items: center; gap: 28px; white-space: nowrap; }
+  /* Défilement sans fin : la bande contient 2 copies identiques (sans « gap » entre elles,
+     chaque élément porte son propre espacement à droite), donc -50 % retombe pile sur le début. */
+  .mq { display: flex; width: max-content; }
+  .mq[data-run] { animation: mq var(--dur, 24s) linear infinite; }
+  .mq > .it { flex-shrink: 0; display: flex; align-items: center; gap: 28px; padding-right: 28px; white-space: nowrap; }
+  .mq > .pcard { margin-right: 28px; }
   .mq > .it::after { content: ""; width: 1px; height: 22px; background: currentColor; opacity: .3; }
 
   #ticker { position: absolute; left: 0; right: 0; bottom: 28px; display: flex; justify-content: center; }
@@ -141,12 +145,27 @@ function partnersOf(info) {
 function partnerItem(p, h) {
   return p.logo ? `<div class="it"><img src="${esc(p.logo)}" alt="${esc(p.name)}" style="height:${h}px;max-width:${h * 3}px;object-fit:contain"></div>` : `<div class="it">${esc(p.name)}</div>`;
 }
+// Une seule copie ici : fitMarquees() la répète pour remplir la largeur puis la double.
 function marquee(list, h) {
   if (!list.length) return "";
-  let items = list.slice();
-  while (items.length < 6) items = items.concat(list);
-  const one = items.map((p) => partnerItem(p, h)).join("");
-  return `<div class="mq" style="--dur:${Math.max(16, items.length * 4)}s">${one}${one}</div>`;
+  return `<div class="mq" data-speed="60">${list.map((p) => partnerItem(p, h)).join("")}</div>`;
+}
+// Vitesse constante (pixels/seconde), quel que soit le nombre de partenaires.
+async function fitMarquees(root) {
+  const todo = [...root.querySelectorAll(".mq:not([data-fit])")];
+  if (!todo.length) return;
+  todo.forEach((mq) => { mq.dataset.fit = "1"; });
+  try { await document.fonts.ready; } catch (e) {}
+  for (const mq of todo) {
+    await Promise.all([...mq.querySelectorAll("img")].map((i) => (i.decode ? i.decode().catch(() => {}) : null)));
+    if (!mq.isConnected) continue;
+    const w = mq.scrollWidth, box = mq.parentElement.clientWidth;
+    if (!w) continue;
+    const copy = mq.innerHTML.repeat(Math.max(1, Math.ceil(box / w)));
+    mq.innerHTML = copy + copy;
+    mq.style.setProperty("--dur", (mq.scrollWidth / 2 / Number(mq.dataset.speed || 60)).toFixed(2) + "s");
+    mq.dataset.run = "1";
+  }
 }
 function footer(info) {
   const list = partnersOf(info);
@@ -200,13 +219,12 @@ function fullScreen(scene, sc, info) {
       </div></div>`;
     const list = partnersOf(info);
     if (!list.length || tech) return `<div style="flex:1;position:relative">${scorePart}</div>${footer(info)}`;
-    let cards = list.slice(); while (cards.length < 5) cards = cards.concat(list);
-    const one = cards.map((p) => `<div class="pcard">${p.logo ? `<img src="${esc(p.logo)}" alt="${esc(p.name)}" style="max-width:220px;max-height:100px;object-fit:contain">` : esc(p.name)}</div>`).join("");
+    const one = list.map((p) => `<div class="pcard">${p.logo ? `<img src="${esc(p.logo)}" alt="${esc(p.name)}" style="max-width:220px;max-height:100px;object-fit:contain">` : esc(p.name)}</div>`).join("");
     return `<div style="flex:1;position:relative">
       <div class="phA" style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:44px">
         <div style="display:flex;align-items:center;gap:28px;padding:0 96px"><img src="logo.png" alt="" style="width:120px">
           <div><div class="kicker" style="color:var(--red)">${title}</div><h1 class="title">Merci à nos partenaires</h1></div></div>
-        <div style="overflow:hidden;padding:6px 0"><div class="mq" style="--dur:${cards.length * 5}s">${one}${one}</div></div>
+        <div style="overflow:hidden;padding:6px 0"><div class="mq" data-speed="80">${one}</div></div>
       </div>
       <div class="phB" style="position:absolute;inset:0">${scorePart}</div>
     </div><div class="fs-foot" style="padding:0 96px;color:var(--muted)">${info.social ? "Suivez le club : " + esc(info.social) : ""}<span style="flex:1"></span><span style="color:#fff">Reprise du match dans quelques instants</span></div>`;
@@ -264,6 +282,7 @@ function render() {
   const list = partnersOf(info);
   show($("ticker"), onCam && list.length > 0 && scene !== "timeout");
   put($("ticker"), list.length ? `<div class="tick"><div class="tick-label">Merci à nos partenaires</div><div class="tick-band">${marquee(list, 34)}</div></div>` : "");
+  fitMarquees(stage);
   tick();
 }
 
